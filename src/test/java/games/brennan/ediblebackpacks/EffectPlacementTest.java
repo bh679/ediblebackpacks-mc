@@ -99,6 +99,52 @@ class EffectPlacementTest {
         assertEquals(guiLeft, EffectPlacement.panelRight(guiLeft, BackpackLayout.PANEL_SLOTS));
     }
 
+    // --- Recipe book open: both panels sit right of the GUI ---
+
+    @Test
+    void bookModeDodgesLeftPanelSlotsToo() {
+        int guiLeft = 300;   // the book has pushed the GUI right
+        // 20 slots, all on the LEFT panel — which book mode draws right of the GUI.
+        assertFalse(EffectPlacement.panelsPresent(20, false));
+        assertTrue(EffectPlacement.panelsPresent(20, true));
+        Placement p = EffectPlacement.resolve(guiLeft, TALL_GUI_TOP, 1000,
+                                              vanillaLeft(guiLeft), false, 20, 3, true);
+        assertTrue(p.top() + EffectPlacement.stackHeight(3)
+                       <= EffectPlacement.panelTop(TALL_GUI_TOP),
+                   "stack still covers the book-mode panels");
+    }
+
+    @Test
+    void bookModeLeavesVanillaAloneWithNoSlots() {
+        assertFalse(EffectPlacement.panelsPresent(0, true));
+        Placement p = EffectPlacement.resolve(100, TALL_GUI_TOP, WIDE_SCREEN,
+                                              vanillaLeft(100), false, 0, 3, true);
+        assertEquals(TALL_GUI_TOP, p.top());
+        assertEquals(vanillaLeft(100), p.left());
+    }
+
+    @Test
+    void bookModeSlidesPastBothPanels() {
+        int guiLeft = 200;
+        int screenWidth = 1000;
+        Placement p = EffectPlacement.resolve(guiLeft, SHORT_GUI_TOP, screenWidth,
+                                              vanillaLeft(guiLeft), false, 108, 4, true);
+        assertEquals(SHORT_GUI_TOP, p.top());
+        // Twelve columns side by side, not just the right panel's six.
+        assertEquals(guiLeft + BackpackLayout.rightExtent(108, true) + EffectPlacement.GAP, p.left());
+        assertTrue(p.left() > EffectPlacement.panelRight(guiLeft, 108),
+                   "only dodged the normal-layout right panel");
+    }
+
+    @Test
+    void bookModePanelRightTracksTheLeftPanelColumns() {
+        // 10 slots on the left panel ⇒ two columns, right of the GUI.
+        assertEquals(BackpackLayout.RIGHT_INNER_X + 2 * BackpackLayout.SLOT + BackpackLayout.BORDER,
+                     EffectPlacement.panelRight(0, 10, true));
+        // Normal layout: the left panel is not in the strip.
+        assertEquals(0, EffectPlacement.panelRight(0, 10, false));
+    }
+
     @Test
     void stackHeightMatchesVanillaStride() {
         assertEquals(32, EffectPlacement.stackHeight(1));

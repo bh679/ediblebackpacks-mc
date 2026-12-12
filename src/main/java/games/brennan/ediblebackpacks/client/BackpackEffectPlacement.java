@@ -43,14 +43,21 @@ public final class BackpackEffectPlacement {
      */
     public static EffectPlacement.Placement resolve(AbstractContainerScreen<?> screen) {
         if (!(screen instanceof InventoryScreen)) return null;
-        // The recipe book hides the panels (and shoves the GUI sideways), so
-        // while it is open there is nothing for the stack to dodge.
-        if (ClientPanelState.recipeBookOpen()) return null;
+        // Follow the layout the panels were drawn in this frame (resolved in the background
+        // render, before the effects draw). With the recipe book open both panels move right
+        // of the GUI — straight into the effect strip — so the stack dodges them there too.
+        // Closed or hidden panels draw nothing, so vanilla's placement stands.
+        boolean bookMode;
+        switch (BackpackPanelLayout.mode()) {
+            case NORMAL -> bookMode = false;
+            case BOOK -> bookMode = true;
+            default -> { return null; }
+        }
 
         Player player = Minecraft.getInstance().player;
         if (player == null) return null;
         int unlocked = player.getData(ModAttachments.BACKPACK).unlocked();
-        if (!EffectPlacement.rightPanelPresent(unlocked)) return null;
+        if (!EffectPlacement.panelsPresent(unlocked, bookMode)) return null;
 
         int count = 0;
         for (MobEffectInstance effect : player.getActiveEffects()) {
@@ -61,6 +68,6 @@ public final class BackpackEffectPlacement {
         int vanillaLeft = screen.getGuiLeft() + screen.getXSize() + 2;
         boolean vanillaCompact = screen.width - vanillaLeft < EffectPlacement.WIDE;
         return EffectPlacement.resolve(screen.getGuiLeft(), screen.getGuiTop(), screen.width,
-                                       vanillaLeft, vanillaCompact, unlocked, count);
+                                       vanillaLeft, vanillaCompact, unlocked, count, bookMode);
     }
 }
