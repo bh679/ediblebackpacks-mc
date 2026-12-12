@@ -1,8 +1,10 @@
 package games.brennan.ediblebackpacks.menu;
 
 /**
- * Where the vanilla mob-effect stack goes once the RIGHT backpack panel is
- * occupying the strip it normally renders into. No Minecraft imports —
+ * Where the vanilla mob-effect stack goes once a backpack panel is occupying
+ * the strip it normally renders into: the RIGHT panel normally, or EITHER panel
+ * while the recipe book is open (book mode moves both panels right of the GUI —
+ * see {@link BackpackLayout#slotX(int, boolean)}). No Minecraft imports —
  * unit-tested.
  *
  * <p>Vanilla draws the stack at {@code leftPos + imageWidth + 2}, starting at
@@ -51,6 +53,16 @@ public final class EffectPlacement {
         return BackpackLayout.unlockedOnPanel(unlocked, true) > 0;
     }
 
+    /**
+     * True when any panel sits in the effect strip. In book mode both panels are right of the
+     * GUI, so a single unlocked slot — even one on the left panel — is enough.
+     */
+    public static boolean panelsPresent(int unlocked, boolean bookMode) {
+        return bookMode
+            ? BackpackLayout.unlockedOnPanel(unlocked, false) > 0
+            : rightPanelPresent(unlocked);
+    }
+
     /** Screen y of the top edge of the right panel's chrome. */
     public static int panelTop(int guiTop) {
         return guiTop + BackpackLayout.Y0 - BackpackLayout.BORDER;
@@ -58,9 +70,16 @@ public final class EffectPlacement {
 
     /** Screen x of the right panel's outer edge; {@code guiLeft} when the panel is empty. */
     public static int panelRight(int guiLeft, int unlocked) {
-        int cols = BackpackLayout.columnsFor(BackpackLayout.unlockedOnPanel(unlocked, true));
-        if (cols <= 0) return guiLeft;
-        return guiLeft + BackpackLayout.RIGHT_INNER_X + cols * BackpackLayout.SLOT + BackpackLayout.BORDER;
+        return panelRight(guiLeft, unlocked, false);
+    }
+
+    /**
+     * Screen x of the outer edge of whatever sits in the effect strip — the right panel, or in
+     * book mode both panels side by side; {@code guiLeft} when nothing does.
+     */
+    public static int panelRight(int guiLeft, int unlocked, boolean bookMode) {
+        if (!panelsPresent(unlocked, bookMode)) return guiLeft;
+        return guiLeft + BackpackLayout.rightExtent(unlocked, bookMode);
     }
 
     /** True when the whole stack clears the panel's top edge without leaving the screen. */
@@ -68,22 +87,30 @@ public final class EffectPlacement {
         return count > 0 && panelTop(guiTop) - GAP - stackHeight(count) >= MIN_TOP;
     }
 
+    /** {@link #resolve(int, int, int, int, boolean, int, int, boolean)} for the normal layout. */
+    public static Placement resolve(int guiLeft, int guiTop, int screenWidth,
+                                    int vanillaLeft, boolean vanillaCompact,
+                                    int unlocked, int count) {
+        return resolve(guiLeft, guiTop, screenWidth, vanillaLeft, vanillaCompact, unlocked, count, false);
+    }
+
     /**
      * @param vanillaLeft   x vanilla picked ({@code leftPos + imageWidth + 2})
      * @param vanillaCompact whether vanilla picked compact entries for that x
      * @param unlocked      the player's unlocked backpack-slot count
      * @param count         effects vanilla is about to draw
+     * @param bookMode      recipe book open: both panels sit right of the GUI
      */
     public static Placement resolve(int guiLeft, int guiTop, int screenWidth,
                                     int vanillaLeft, boolean vanillaCompact,
-                                    int unlocked, int count) {
-        if (count <= 0 || !rightPanelPresent(unlocked)) {
+                                    int unlocked, int count, boolean bookMode) {
+        if (count <= 0 || !panelsPresent(unlocked, bookMode)) {
             return new Placement(vanillaLeft, guiTop, vanillaCompact);
         }
         if (fitsAbove(guiTop, count)) {
             return new Placement(vanillaLeft, panelTop(guiTop) - GAP - stackHeight(count), vanillaCompact);
         }
-        int aside = panelRight(guiLeft, unlocked) + GAP;
+        int aside = panelRight(guiLeft, unlocked, bookMode) + GAP;
         int room = screenWidth - aside;
         if (room >= NARROW) {
             return new Placement(aside, guiTop, room < WIDE);
