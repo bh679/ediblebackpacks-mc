@@ -80,6 +80,8 @@ public final class BackpackScreenPanels {
         if (unlocked <= 0 || BackpackPanelLayout.hidden()) return;
 
         GuiGraphics g = event.getGuiGraphics();
+        // Effects first, so the panels drawn next sit on top wherever they overlap.
+        BackpackEffectPlacement.drawBehind(screen, g, event.getMouseX(), event.getMouseY());
         int left = screen.getGuiLeft();
         int top = screen.getGuiTop();
         boolean bookMode = mode == BackpackPanelLayout.Mode.BOOK;

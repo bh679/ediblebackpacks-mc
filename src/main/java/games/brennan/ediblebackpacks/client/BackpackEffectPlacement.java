@@ -2,9 +2,12 @@ package games.brennan.ediblebackpacks.client;
 
 import games.brennan.ediblebackpacks.EdibleBackpacks;
 import games.brennan.ediblebackpacks.menu.EffectPlacement;
+import games.brennan.ediblebackpacks.mixin.EffectRenderingInventoryScreenInvoker;
 import games.brennan.ediblebackpacks.registry.ModAttachments;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.EffectRenderingInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
@@ -26,7 +29,35 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 @EventBusSubscriber(modid = EdibleBackpacks.MOD_ID, value = Dist.CLIENT)
 public final class BackpackEffectPlacement {
 
+    /** True only while {@link #drawBehind} is running vanilla's effect renderer. */
+    private static boolean drawingBehind;
+
     private BackpackEffectPlacement() {}
+
+    /** Lets the mixin tell EB's early draw apart from vanilla's late one. */
+    public static boolean drawingBehind() {
+        return drawingBehind;
+    }
+
+    /**
+     * Draws the effect stack now, before the backpack panels, so the panels cover it wherever
+     * the two overlap. Call from the background render, ahead of the panel chrome; vanilla's
+     * own (later) call is then skipped by the mixin. Does nothing when the panels are not in
+     * play, leaving vanilla to draw as usual.
+     */
+    public static void drawBehind(AbstractContainerScreen<?> screen, GuiGraphics g, int mouseX, int mouseY) {
+        if (!(screen instanceof EffectRenderingInventoryScreen<?>)) return;
+        if (resolve(screen) == null) return;
+        // An effect tucked under a slot must not pop its tooltip over the slot being pointed at.
+        boolean overSlot = screen.getSlotUnderMouse() != null;
+        drawingBehind = true;
+        try {
+            ((EffectRenderingInventoryScreenInvoker) screen).ediblebackpacks$renderEffects(
+                g, overSlot ? Integer.MIN_VALUE / 2 : mouseX, overSlot ? Integer.MIN_VALUE / 2 : mouseY);
+        } finally {
+            drawingBehind = false;
+        }
+    }
 
     @SubscribeEvent
     public static void onRenderInventoryMobEffects(ScreenEvent.RenderInventoryMobEffects event) {
