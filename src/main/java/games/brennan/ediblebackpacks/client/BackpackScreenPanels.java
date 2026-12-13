@@ -61,6 +61,9 @@ public final class BackpackScreenPanels {
      */
     private static BackpackToggleButton button;
 
+    /** Depth of the panel chrome: in front of effect text drawn behind it, below items. */
+    private static final float PANEL_Z = 1.0F;
+
     private BackpackScreenPanels() {}
 
     @SubscribeEvent
@@ -80,12 +83,20 @@ public final class BackpackScreenPanels {
         if (unlocked <= 0 || BackpackPanelLayout.hidden()) return;
 
         GuiGraphics g = event.getGuiGraphics();
+        // Effects first, so the panels drawn next sit on top wherever they overlap.
+        BackpackEffectPlacement.drawBehind(screen, g, event.getMouseX(), event.getMouseY());
         int left = screen.getGuiLeft();
         int top = screen.getGuiTop();
         boolean bookMode = mode == BackpackPanelLayout.Mode.BOOK;
 
+        // Text sits a hair in front of z 0, so lift the chrome just past it: effect names
+        // under a panel stay hidden. Items (z 100+) and the hover highlight (no depth test)
+        // still draw over the chrome as before.
+        g.pose().pushPose();
+        g.pose().translate(0.0F, 0.0F, PANEL_Z);
         drawPanel(g, left, top, screen.getXSize(), unlocked, false, bookMode);
         drawPanel(g, left, top, screen.getXSize(), unlocked, true, bookMode);
+        g.pose().popPose();
     }
 
     /**

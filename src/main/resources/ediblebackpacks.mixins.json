@@ -26,7 +26,8 @@
     "ChiseledBookShelfBlockMixin"
   ],
   "client": [
-    "EffectRenderingInventoryScreenMixin"
+    "EffectRenderingInventoryScreenMixin",
+    "EffectRenderingInventoryScreenInvoker"
   ],
   "injectors": {
     "defaultRequire": 1
