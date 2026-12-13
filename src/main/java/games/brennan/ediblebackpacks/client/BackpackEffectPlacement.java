@@ -54,6 +54,8 @@ public final class BackpackEffectPlacement {
         try {
             ((EffectRenderingInventoryScreenInvoker) screen).ediblebackpacks$renderEffects(
                 g, overSlot ? Integer.MIN_VALUE / 2 : mouseX, overSlot ? Integer.MIN_VALUE / 2 : mouseY);
+            // Text is batched and would otherwise be drawn at the end of the frame.
+            g.flush();
         } finally {
             drawingBehind = false;
         }
