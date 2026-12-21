@@ -2,17 +2,22 @@ package games.brennan.ediblebackpacks.mixin;
 
 import games.brennan.ediblebackpacks.client.BackpackEffectPlacement;
 import games.brennan.ediblebackpacks.menu.EffectPlacement;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.EffectRenderingInventoryScreen;
+import net.minecraft.world.entity.player.Player;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Lifts the mob-effect stack above the right backpack panel.
+ * Lifts the mob-effect stack above the right backpack panel, and spaces its entries to the height available.
  *
  * <p>Every y in the effect renderer is derived from {@code this.topPos}, and
  * NeoForge's {@link net.neoforged.neoforge.client.event.ScreenEvent.RenderInventoryMobEffects}
@@ -42,7 +47,27 @@ public class EffectRenderingInventoryScreenMixin {
                  target = "Lnet/minecraft/client/gui/screens/inventory/EffectRenderingInventoryScreen;topPos:I",
                  opcode = Opcodes.GETFIELD))
     private int ediblebackpacks$effectStackTop(EffectRenderingInventoryScreen<?> screen) {
-        EffectPlacement.Placement placement = BackpackEffectPlacement.resolve(screen);
-        return placement == null ? screen.getGuiTop() : placement.top();
+        return BackpackEffectPlacement.list(screen).top();
+    }
+
+    /** Vanilla's spacing for five effects or fewer. The first 33 in the method; the other is a hover width. */
+    @ModifyConstant(method = "renderEffects", constant = @Constant(intValue = EffectPlacement.FULL_STRIDE, ordinal = 0))
+    private int ediblebackpacks$shortStackStride(int vanilla) {
+        return ediblebackpacks$stride();
+    }
+
+    /**
+     * Past five effects vanilla spaces entries {@code 132 / (active - 1)} apart, counting hidden effects and
+     * ignoring the screen height. Handing it {@code stride * (active - 1)} makes that come out as our stride.
+     */
+    @ModifyConstant(method = "renderEffects", constant = @Constant(intValue = 132))
+    private int ediblebackpacks$longStackSpan(int vanilla) {
+        Player player = Minecraft.getInstance().player;
+        return player == null ? vanilla : ediblebackpacks$stride() * (player.getActiveEffects().size() - 1);
+    }
+
+    @Unique
+    private int ediblebackpacks$stride() {
+        return BackpackEffectPlacement.list((EffectRenderingInventoryScreen<?>) (Object) this).stride();
     }
 }
