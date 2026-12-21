@@ -21,9 +21,9 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
  * Keeps the vanilla mob-effect stack clear of the right backpack panel.
  *
  * <p>The horizontal half of the move goes through NeoForge's
- * {@link ScreenEvent.RenderInventoryMobEffects}; the vertical half has no event,
- * so {@code EffectRenderingInventoryScreenMixin} redirects the screen's
- * {@code topPos} reads here. Both sides call {@link #resolve} rather than
+ * {@link ScreenEvent.RenderInventoryMobEffects}; the vertical half and the
+ * spacing have no event, so {@code EffectRenderingInventoryScreenMixin} takes those
+ * from {@link #list}. Both sides end in {@link #resolve} rather than
  * sharing state, so they cannot disagree about where the stack ended up.</p>
  */
 @EventBusSubscriber(modid = EdibleBackpacks.MOD_ID, value = Dist.CLIENT)
@@ -92,15 +92,41 @@ public final class BackpackEffectPlacement {
         int unlocked = player.getData(ModAttachments.BACKPACK).unlocked();
         if (!EffectPlacement.panelsPresent(unlocked, bookMode)) return null;
 
+        int count = shownEffects(player);
+        if (count <= 0) return null;
+
+        int vanillaLeft = vanillaLeft(screen);
+        return EffectPlacement.resolve(screen.getGuiLeft(), screen.getGuiTop(), screen.width, screen.height,
+                                       vanillaLeft, vanillaCompact(screen, vanillaLeft), unlocked, count, bookMode);
+    }
+
+    /**
+     * Where this screen's effect stack is drawn and how far apart its entries are, whether or not
+     * a panel is in play. Host mods that need to know where the stack is should ask this.
+     */
+    public static EffectPlacement.Placement list(EffectRenderingInventoryScreen<?> screen) {
+        EffectPlacement.Placement dodging = resolve(screen);
+        if (dodging != null) return dodging;
+        Player player = Minecraft.getInstance().player;
+        int count = player == null ? 0 : shownEffects(player);
+        int left = vanillaLeft(screen);
+        return EffectPlacement.unobstructed(left, screen.getGuiTop(), screen.height, vanillaCompact(screen, left), count);
+    }
+
+    /** Effects the stack shows. Hidden ones are active but draw nothing, so they take no space. */
+    private static int shownEffects(Player player) {
         int count = 0;
         for (MobEffectInstance effect : player.getActiveEffects()) {
             if (ClientHooks.shouldRenderEffect(effect)) count++;
         }
-        if (count <= 0) return null;
+        return count;
+    }
 
-        int vanillaLeft = screen.getGuiLeft() + screen.getXSize() + 2;
-        boolean vanillaCompact = screen.width - vanillaLeft < EffectPlacement.WIDE;
-        return EffectPlacement.resolve(screen.getGuiLeft(), screen.getGuiTop(), screen.width,
-                                       vanillaLeft, vanillaCompact, unlocked, count, bookMode);
+    private static int vanillaLeft(AbstractContainerScreen<?> screen) {
+        return screen.getGuiLeft() + screen.getXSize() + 2;
+    }
+
+    private static boolean vanillaCompact(AbstractContainerScreen<?> screen, int left) {
+        return screen.width - left < EffectPlacement.WIDE;
     }
 }
